@@ -94,55 +94,47 @@ impl Action<'_, '_> {
 	/// This will error if writing to `writer` ever returns an error.
 	pub fn write_transmit_to<W: Write>(
 		&self,
-		writer: W,
+		mut writer: W,
 		verbosity: Verbosity
 	) -> Result<W, std::io::Error> {
-		fn inner_for_stdio<W: Write>(
-			img: &Action<'_, '_>,
-			mut writer: W,
-			verbosity: Verbosity
-		) -> Result<W, std::io::Error> {
-			write!(writer, "\x1b_Ga=")?;
+		write!(writer, "\x1b_Ga=")?;
 
-			let mut writer = match img {
-				Action::Transmit(image) => {
-					write!(writer, "t,")?;
-					image.write_transmit_to(writer, None, None, verbosity)?
-				}
-				Action::TransmitAndDisplay {
-					image,
-					config,
-					placement_id
-				} => {
-					write!(writer, "T,")?;
-					image.write_transmit_to(writer, *placement_id, Some(config), verbosity)?
-				}
-				Action::Query(image) => {
-					write!(writer, "q,")?;
-					image.write_transmit_to(writer, None, None, verbosity)?
-				}
-				Action::Display {
-					image_id,
-					placement_id,
-					config
-				} => {
-					write!(writer, "p,i={image_id},p={placement_id}")?;
-					writer = config.write_to(writer)?;
-					write!(writer, "\x1b\\")?;
-					writer
-				}
-				Action::Delete(del) => {
-					write!(writer, "d")?;
-					del.write_to(writer)?
-				}
-			};
+		let mut writer = match self {
+			Action::Transmit(image) => {
+				write!(writer, "t,")?;
+				image.write_transmit_to(writer, None, None, verbosity)?
+			}
+			Action::TransmitAndDisplay {
+				image,
+				config,
+				placement_id
+			} => {
+				write!(writer, "T,")?;
+				image.write_transmit_to(writer, *placement_id, Some(config), verbosity)?
+			}
+			Action::Query(image) => {
+				write!(writer, "q,")?;
+				image.write_transmit_to(writer, None, None, verbosity)?
+			}
+			Action::Display {
+				image_id,
+				placement_id,
+				config
+			} => {
+				write!(writer, "p,i={image_id},p={placement_id}")?;
+				writer = config.write_to(writer)?;
+				write!(writer, "\x1b\\")?;
+				writer
+			}
+			Action::Delete(del) => {
+				write!(writer, "d")?;
+				del.write_to(writer)?
+			}
+		};
 
-			writer.flush()?;
+		writer.flush()?;
 
-			Ok(writer)
-		}
-
-		inner_for_stdio(self, writer, verbosity)
+		Ok(writer)
 	}
 
 	/// This pulls the [`NumberOrId`] and [`PlacementId`] out of self

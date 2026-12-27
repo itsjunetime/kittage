@@ -307,7 +307,7 @@ impl SharedMemObject {
 pub(crate) fn write_b64<W: Write>(data: &[u8], mut writer: W) -> std::io::Result<W> {
 	const BUF_SIZE: usize = 1024;
 	let mut buf = [0u8; BUF_SIZE];
-	const ENCODER: Base64 = base64_simd::STANDARD_NO_PAD;
+	const ENCODER: Base64 = base64_simd::STANDARD;
 
 	for chunk in data.chunks(const { ENCODER.estimated_decoded_length(BUF_SIZE) }) {
 		let encoded_chunk = ENCODER.encode(chunk, Out::from_slice(buf.as_mut_slice()));
@@ -368,6 +368,7 @@ impl Medium<'_> {
 		};
 
 		write!(writer, ",t={key};")?;
-		write_b64(data, writer)
+		let mut writer = write_b64(data, writer)?;
+		write!(writer, "\x1b\\").map(|()| writer)
 	}
 }

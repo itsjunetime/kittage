@@ -702,4 +702,41 @@ pub(crate) mod lib_tests {
 
 		spawn_kitty_with_image(img).unwrap();
 	}
+
+	// regression test for https://github.com/itsjunetime/kittage/issues/2
+	#[test]
+	fn chunked_transmit_and_display_doesnt_add_an_extra_terminator() {
+		let rgba = vec![255u8, 0, 0, 255, 0, 255, 0, 255]; // 2x1 RGBA8
+		let id = NonZeroU32::MIN;
+		let image = Image {
+			num_or_id: NumberOrId::Id(id),
+			format: PixelFormat::Rgba32(
+				ImageDimensions {
+					width: 2,
+					height: 1
+				},
+				None
+			),
+			medium: Medium::Direct {
+				chunk_size: ChunkSize::new(NonZeroU16::new(1024).unwrap()),
+				data: std::borrow::Cow::Borrowed(&rgba)
+			}
+		};
+		let action = Action::TransmitAndDisplay {
+			image,
+			config: DisplayConfig::default(),
+			placement_id: Some(id)
+		};
+
+		let mut buf = Vec::new();
+		action
+			.write_transmit_to(&mut buf, Verbosity::Silent)
+			.unwrap();
+
+		let to_str = str::from_utf8(&buf).unwrap();
+		assert_eq!(
+			to_str,
+			"\u{1b}_Ga=T,i=1,p=1,q=2,f=32,s=2,v=1,t=d,m=0;/wAA/wD/AP8=\u{1b}\\"
+		);
+	}
 }

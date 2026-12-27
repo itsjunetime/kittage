@@ -53,7 +53,6 @@ impl Image<'_> {
 		writer = self.format.write_kv_encoded(writer)?;
 		// Then write the data itself, in its format
 		writer = self.medium.write_data(writer)?;
-		write!(writer, "\x1b\\")?;
 		Ok(writer)
 	}
 }
